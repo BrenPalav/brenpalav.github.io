@@ -186,7 +186,7 @@ function buildData(recs){
     else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s=s.replace(/,/g,'');                        // 6,866,379.12
     const n=parseFloat(s); return isFinite(n)?n:0; };
   const day = s => { s=String(s||'').trim(); const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; return s.slice(0,10); };
-  recs = recs.map(r=>({date:day(r.date_utc), dex:r.dex, coin:r.coin, v:num(r.volume_24h_usd), oi:num(r.open_interest_usd)})).filter(r=>r.date&&r.v>0);
+  recs = recs.map(r=>({date:day(r.date_utc), dex:r.dex, coin:r.coin, v:num(r.volume_24h_usd), oi:String(r.open_interest_usd??'').trim()===''?null:num(r.open_interest_usd), est:/^true$/i.test(String(r.estimated??''))})).filter(r=>r.date&&r.v>0);
   const days=[...new Set(recs.map(r=>r.date))].sort();
   const dexes=[...new Set(recs.map(r=>r.dex))];
   const byDex={}; dexes.forEach(d=>byDex[d]=days.map(day=>recs.filter(r=>r.dex===d&&r.date===day).reduce((s,r)=>s+r.v,0)));
@@ -194,11 +194,12 @@ function buildData(recs){
   const order=dexes.filter(d=>byDex[d].some(v=>v>0)).sort((a,b)=>byDex[a].reduce((s,v)=>s+v,0)-byDex[b].reduce((s,v)=>s+v,0));
   const mkCoins=[...new Set(recs.filter(r=>r.dex==='mkts'||r.dex==='km').map(r=>r.coin))].sort((a,b)=>recs.filter(r=>r.coin===b).reduce((s,r)=>s+r.v,0)-recs.filter(r=>r.coin===a).reduce((s,r)=>s+r.v,0));
   const mkVol={}, mkOi={};
-  mkCoins.forEach(c=>{ mkVol[c]=days.map(day=>recs.filter(r=>r.coin===c&&r.date===day).reduce((s,r)=>s+r.v,0)); mkOi[c]=days.map(day=>recs.filter(r=>r.coin===c&&r.date===day).reduce((s,r)=>s+r.oi,0)); });
+  mkCoins.forEach(c=>{ mkVol[c]=days.map(day=>recs.filter(r=>r.coin===c&&r.date===day).reduce((s,r)=>s+r.v,0)); mkOi[c]=days.map(day=>{ const rs=recs.filter(r=>r.coin===c&&r.date===day&&r.oi!==null); return rs.length?rs.reduce((s,r)=>s+r.oi,0):null; }); });
   const rows={}; days.forEach(day=>rows[day]=recs.filter(r=>r.date===day).map(r=>({dex:r.dex,coin:r.coin,v:r.v,oi:r.oi})));
   const dexNames={}; dexes.forEach(d=>dexNames[d]=DEX_NAMES[d]||d);
   const mine=order.filter(d=>d==='mkts'||d==='km'), rest=order.filter(d=>d!=='mkts'&&d!=='km');
-  return {days, dexNames, byDex, mkVol, mkOi, rows, order:[...mine,...rest]};
+  const estDays=new Set(recs.filter(r=>r.est).map(r=>r.date));
+  return {days, est:days.map(d=>estDays.has(d)), dexNames, byDex, mkVol, mkOi, rows, order:[...mine,...rest]};
 }
 async function loadData(){
   try { const r=await fetch(CSV_URL,{cache:'no-store'}); if(!r.ok) throw new Error(r.status); const t=await r.text(); const D=buildData(parseCSV(t)); if(D.days.length<2) throw new Error('pocos datos'); D.live=true; return D; }
@@ -226,8 +227,11 @@ const labels = D.days.map(dayLabel);
 const DAY = 864e5, axisDays = [];
 for (let t=Date.parse(D.days[0]), e=Date.parse(D.days[D.days.length-1]); t<=e; t+=DAY) axisDays.push(new Date(t).toISOString().slice(0,10));
 const pos = new Map(D.days.map((d,i)=>[d,i])), axisLabels = axisDays.map(dayLabel), onAxis = a => axisDays.map(d=>pos.has(d)?a[pos.get(d)]:null);
-const gaps = []; axisDays.forEach(d=>{ if (pos.has(d)) return; const g=gaps[gaps.length-1]; if (g && Date.parse(d)-Date.parse(g[1])===DAY) g[1]=d; else gaps.push([d,d]); });
-const gapNote = gaps.length ? ' No records '+gaps.map(([a,b])=>a===b?`on ${dayLabel(a)}`:`from ${dayLabel(a)} to ${dayLabel(b)}`).join(', ')+'.' : '';
+const runs = list => list.reduce((o,d)=>{ const g=o[o.length-1]; if (g && Date.parse(d)-Date.parse(g[1])===DAY) g[1]=d; else o.push([d,d]); return o; },[]);
+const span = list => runs(list).map(([a,b])=>a===b?`on ${dayLabel(a)}`:`from ${dayLabel(a)} to ${dayLabel(b)}`).join(', ');
+const missing = axisDays.filter(d=>!pos.has(d)), estimated = D.days.filter((_,i)=>D.est[i]);
+const gapNote = (missing.length?` No records ${span(missing)}.`:'') + (estimated.length?` Volume ${span(estimated)} is estimated from hourly candles; open interest was not recorded.`:'');
+const estTitle = it => it.length ? it[0].label+(D.est[pos.get(axisDays[it[0].dataIndex])]?' · estimated':'') : '';
 const totals = D.days.map((_,i)=>Object.values(D.byDex).reduce((s,a)=>s+a[i],0));
 const order = D.order;
 
@@ -239,10 +243,12 @@ Chart.defaults.font.size = MOBILE()?11:12;
 // KPIs: use last weekday with full data (max total) and latest day
 const iMax = totals.indexOf(Math.max(...totals));
 const iLast = D.days.length-1;
+const hasOi = i => D.rows[D.days[i]].some(r=>r.oi>0);
+const iMaxOi = totals.reduce((m,v,i)=>hasOi(i)&&(m<0||v>totals[m])?i:m,-1);  // best day that also has open interest
 const mkTot = D.days.map((_,i)=>(D.byDex.mkts?D.byDex.mkts[i]:0)+(D.byDex.km?D.byDex.km[i]:0));
 const mkShare = mkTot.map((v,i)=>v/totals[i]*100);
 document.getElementById('kpis').innerHTML = `
-  <div class="kpi"><div class="n">${fmt(totals[iMax])}</div><div class="l">HIP-3 volume in 24h, best day of the period (${labels[iMax]})</div></div>
+  <div class="kpi"><div class="n">${fmt(totals[iMax])}</div><div class="l">HIP-3 volume in 24h, best day of the period (${labels[iMax]}${D.est[iMax]?', estimated':''})</div></div>
   <div class="kpi mk"><div class="n">${fmt(mkTot[iMax])}</div><div class="l">Markets by Kinetiq on that same day</div></div>
   <div class="kpi"><div class="n">${Math.min(...mkShare).toFixed(2)}–${Math.max(...mkShare).toFixed(2)}%</div><div class="l">Markets share, range over ${D.days.length} days</div></div>`;
 
@@ -253,7 +259,7 @@ legend('legDex', order.slice().reverse().map(d=>[D.dexNames[d],C[d]]));
 // Share chart
 let pct=false;
 const mkShareDs = () => order.map(d=>({label:D.dexNames[d], data:onAxis(D.byDex[d].map((v,i)=>pct? v/totals[i]*100 : v)), borderColor:C[d], backgroundColor:C[d]+(isMk(d)?'33':'B3'), fill:true, borderWidth:isMk(d)?2:1, pointRadius:3, pointHoverRadius:5, tension:.25}));
-const shareChart = charts[charts.length] = new Chart(document.getElementById('cShare'),{type:'line',data:{labels:axisLabels,datasets:mkShareDs()},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':fmt(c.parsed.y))}}},scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:MOBILE()?4:8}},y:{stacked:true,grid:{color:css('--grid')},ticks:{callback:v=>pct?v+'%':fmt(v),maxTicksLimit:6},max:undefined}}}});
+const shareChart = charts[charts.length] = new Chart(document.getElementById('cShare'),{type:'line',data:{labels:axisLabels,datasets:mkShareDs()},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{title:estTitle,label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':fmt(c.parsed.y))}}},scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:MOBILE()?4:8}},y:{stacked:true,grid:{color:css('--grid')},ticks:{callback:v=>pct?v+'%':fmt(v),maxTicksLimit:6},max:undefined}}}});
 const setMode = p => { pct=p; document.getElementById('btnAbs').setAttribute('aria-pressed',!p); document.getElementById('btnPct').setAttribute('aria-pressed',p); shareChart.data.datasets=mkShareDs(); shareChart.options.scales.y.max = p?100:undefined; shareChart.update(); };
 document.getElementById('btnAbs').onclick=()=>setMode(false);
 document.getElementById('btnPct').onclick=()=>setMode(true);
@@ -265,20 +271,20 @@ document.getElementById('liveNote').textContent = D.live ? `Updated with data th
 legend('legMk', coins.map(c=>[c.replace('mkts:',''),CC[c]]).concat([['Total open interest',css('--tick')]]));
 charts[charts.length] = new Chart(document.getElementById('cMk'),{data:{labels:axisLabels,datasets:[
   ...coins.map(c=>({type:'bar',label:c.replace('mkts:',''),data:onAxis(D.mkVol[c]),backgroundColor:CC[c],stack:'v',yAxisID:'y'})),
-  {type:'line',label:'Total open interest',data:onAxis(D.days.map((_,i)=>coins.reduce((s,c)=>s+D.mkOi[c][i],0))),borderColor:css('--tick'),borderWidth:2,pointRadius:3,pointBackgroundColor:css('--tick'),yAxisID:'y2',tension:.25}
-]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{label:c=>c.dataset.label+': '+fmt(c.parsed.y)}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:fmt},title:{display:true,text:'24h volume'}},y2:{position:'right',grid:{drawOnChartArea:false},ticks:{callback:fmt},title:{display:true,text:'Open interest'}}}}});
+  {type:'line',label:'Total open interest',data:onAxis(D.days.map((_,i)=>{ const o=coins.map(c=>D.mkOi[c][i]).filter(v=>v!==null); return o.length?o.reduce((s,v)=>s+v,0):null; })),borderColor:css('--tick'),borderWidth:2,pointRadius:3,pointBackgroundColor:css('--tick'),yAxisID:'y2',tension:.25}
+]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{title:estTitle,label:c=>c.dataset.label+': '+fmt(c.parsed.y)}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:fmt},title:{display:true,text:'24h volume'}},y2:{position:'right',grid:{drawOnChartArea:false},ticks:{callback:fmt},title:{display:true,text:'Open interest'}}}}});
 
 // Day selects
-for (const id of ['dayScatter','dayTable']) { const s=document.getElementById(id); D.days.forEach((d,i)=>{const o=document.createElement('option');o.value=i;o.textContent=labels[i];s.appendChild(o);}); s.value=iMax; }
+for (const id of ['dayScatter','dayTable']) { const s=document.getElementById(id); D.days.forEach((d,i)=>{ if (id==='dayScatter'&&!hasOi(i)) return; const o=document.createElement('option');o.value=i;o.textContent=labels[i]+(D.est[i]?' (estimated)':'');s.appendChild(o);}); s.value=iMaxOi; }
 
 // Scatter
 const scatterDs = i => { const rows=D.rows[D.days[i]].filter(r=>r.v>0&&r.oi>0); return order.map(d=>({label:D.dexNames[d],data:rows.filter(r=>r.dex===d).map(r=>({x:r.v,y:r.oi,coin:r.coin})),backgroundColor:isMk(d)?C[d]:C[d]+'99',borderColor:C[d],pointRadius:isMk(d)?7:4,pointHoverRadius:8})); };
-const scatter = charts[charts.length] = new Chart(document.getElementById('cScatter'),{type:'scatter',data:{datasets:scatterDs(iMax)},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{label:c=>`${c.raw.coin} — vol ${fmt(c.raw.x)}, OI ${fmt(c.raw.y)}`}}},scales:{x:{type:'logarithmic',grid:{color:css('--grid')},title:{display:true,text:'24h volume (log)',color:css('--muted-foreground')},ticks:{callback:fmt,maxRotation:0,autoSkip:true,maxTicksLimit:MOBILE()?4:7}},y:{type:'logarithmic',grid:{color:css('--grid')},title:{display:!MOBILE(),text:'Open interest (log)',color:css('--muted-foreground')},ticks:{callback:fmt,maxTicksLimit:6}}}}});
+const scatter = charts[charts.length] = new Chart(document.getElementById('cScatter'),{type:'scatter',data:{datasets:scatterDs(iMaxOi)},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{label:c=>`${c.raw.coin} — vol ${fmt(c.raw.x)}, OI ${fmt(c.raw.y)}`}}},scales:{x:{type:'logarithmic',grid:{color:css('--grid')},title:{display:true,text:'24h volume (log)',color:css('--muted-foreground')},ticks:{callback:fmt,maxRotation:0,autoSkip:true,maxTicksLimit:MOBILE()?4:7}},y:{type:'logarithmic',grid:{color:css('--grid')},title:{display:!MOBILE(),text:'Open interest (log)',color:css('--muted-foreground')},ticks:{callback:fmt,maxTicksLimit:6}}}}});
 document.getElementById('dayScatter').onchange=e=>{scatter.data.datasets=scatterDs(+e.target.value);scatter.update();};
 
 // Table
-const renderTable = i => { const rows=D.rows[D.days[i]].slice().sort((a,b)=>b.v-a.v).slice(0,20); const max=rows[0].v; document.querySelector('#tbl tbody').innerHTML=rows.map((r,k)=>`<tr class="${isMk(r.dex)?'mk':''}"><td class="rank">${k+1}</td><td>${r.coin}</td><td>${D.dexNames[r.dex]}</td><td class="num">${fmt(r.v)}<span class="bar" style="width:${(r.v/max*100).toFixed(1)}%"></span></td><td class="num">${fmt(r.oi)}</td></tr>`).join(''); };
-renderTable(iMax);
+const renderTable = i => { const rows=D.rows[D.days[i]].slice().sort((a,b)=>b.v-a.v).slice(0,20); const max=rows[0].v; document.querySelector('#tbl tbody').innerHTML=rows.map((r,k)=>`<tr class="${isMk(r.dex)?'mk':''}"><td class="rank">${k+1}</td><td>${r.coin}</td><td>${D.dexNames[r.dex]}</td><td class="num">${fmt(r.v)}<span class="bar" style="width:${(r.v/max*100).toFixed(1)}%"></span></td><td class="num">${r.oi===null?'n/a':fmt(r.oi)}</td></tr>`).join(''); };
+renderTable(iMaxOi);
 document.getElementById('dayTable').onchange=e=>renderTable(+e.target.value);
 }
 </script>
