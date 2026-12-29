@@ -155,7 +155,7 @@
 
 <footer>
   <div class="streak" aria-hidden="true"></div>
-  <span>Source: <code>perpDexs</code> and <code>metaAndAssetCtxs</code> endpoints of the Hyperliquid API, captured once a day at 00:05 UTC.</span>
+  <span>Source: <code>perpDexs</code> and <code>metaAndAssetCtxs</code> endpoints of the Hyperliquid API, captured once a day.</span>
   <span>Open interest in USD = units × mark price.</span>
   <span>Traditional indices don’t trade on weekends, which is why volume drops.</span>
 </footer>
@@ -222,6 +222,12 @@ const CPAL=[css('--us500'),css('--ustech'),css('--small'),css('--bond'),'#6B4C3B
 const fmt = v => v>=1e9 ? '$'+(v/1e9).toFixed(2)+'B' : v>=1e6 ? '$'+(v/1e6).toFixed(1)+'M' : v>=1e3 ? '$'+(v/1e3).toFixed(0)+'K' : '$'+Math.round(v);
 const dayLabel = d => { const [y,m,dd]=d.split('-'); const dt=new Date(+y,+m-1,+dd); return dt.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'}); };
 const labels = D.days.map(dayLabel);
+// Calendar axis for the time charts: days without a record show as a gap instead of joining two distant days
+const DAY = 864e5, axisDays = [];
+for (let t=Date.parse(D.days[0]), e=Date.parse(D.days[D.days.length-1]); t<=e; t+=DAY) axisDays.push(new Date(t).toISOString().slice(0,10));
+const pos = new Map(D.days.map((d,i)=>[d,i])), axisLabels = axisDays.map(dayLabel), onAxis = a => axisDays.map(d=>pos.has(d)?a[pos.get(d)]:null);
+const gaps = []; axisDays.forEach(d=>{ if (pos.has(d)) return; const g=gaps[gaps.length-1]; if (g && Date.parse(d)-Date.parse(g[1])===DAY) g[1]=d; else gaps.push([d,d]); });
+const gapNote = gaps.length ? ' No records '+gaps.map(([a,b])=>a===b?`on ${dayLabel(a)}`:`from ${dayLabel(a)} to ${dayLabel(b)}`).join(', ')+'.' : '';
 const totals = D.days.map((_,i)=>Object.values(D.byDex).reduce((s,a)=>s+a[i],0));
 const order = D.order;
 
@@ -246,8 +252,8 @@ legend('legDex', order.slice().reverse().map(d=>[D.dexNames[d],C[d]]));
 
 // Share chart
 let pct=false;
-const mkShareDs = () => order.map(d=>({label:D.dexNames[d], data:D.byDex[d].map((v,i)=>pct? v/totals[i]*100 : v), borderColor:C[d], backgroundColor:C[d]+(isMk(d)?'33':'B3'), fill:true, borderWidth:isMk(d)?2:1, pointRadius:3, pointHoverRadius:5, tension:.25}));
-const shareChart = charts[charts.length] = new Chart(document.getElementById('cShare'),{type:'line',data:{labels,datasets:mkShareDs()},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':fmt(c.parsed.y))}}},scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:MOBILE()?4:8}},y:{stacked:true,grid:{color:css('--grid')},ticks:{callback:v=>pct?v+'%':fmt(v),maxTicksLimit:6},max:undefined}}}});
+const mkShareDs = () => order.map(d=>({label:D.dexNames[d], data:onAxis(D.byDex[d].map((v,i)=>pct? v/totals[i]*100 : v)), borderColor:C[d], backgroundColor:C[d]+(isMk(d)?'33':'B3'), fill:true, borderWidth:isMk(d)?2:1, pointRadius:3, pointHoverRadius:5, tension:.25}));
+const shareChart = charts[charts.length] = new Chart(document.getElementById('cShare'),{type:'line',data:{labels:axisLabels,datasets:mkShareDs()},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':fmt(c.parsed.y))}}},scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:MOBILE()?4:8}},y:{stacked:true,grid:{color:css('--grid')},ticks:{callback:v=>pct?v+'%':fmt(v),maxTicksLimit:6},max:undefined}}}});
 const setMode = p => { pct=p; document.getElementById('btnAbs').setAttribute('aria-pressed',!p); document.getElementById('btnPct').setAttribute('aria-pressed',p); shareChart.data.datasets=mkShareDs(); shareChart.options.scales.y.max = p?100:undefined; shareChart.update(); };
 document.getElementById('btnAbs').onclick=()=>setMode(false);
 document.getElementById('btnPct').onclick=()=>setMode(true);
@@ -255,11 +261,11 @@ document.getElementById('calloutShare').textContent = `${(()=>{const top=order[o
 
 // Markets by index
 const coins = Object.keys(D.mkVol);
-document.getElementById('liveNote').textContent = D.live ? `Updated with data through ${labels[iLast]}. Refreshes itself every time the page loads.` : `Showing a saved copy (through ${labels[iLast]}); the live sheet could not be read.`;
+document.getElementById('liveNote').textContent = D.live ? `Updated with data through ${labels[iLast]}. Refreshes itself every time the page loads.${gapNote}` : `Showing a saved copy (through ${labels[iLast]}); the live sheet could not be read.`;
 legend('legMk', coins.map(c=>[c.replace('mkts:',''),CC[c]]).concat([['Total open interest',css('--tick')]]));
-charts[charts.length] = new Chart(document.getElementById('cMk'),{data:{labels,datasets:[
-  ...coins.map(c=>({type:'bar',label:c.replace('mkts:',''),data:D.mkVol[c],backgroundColor:CC[c],stack:'v',yAxisID:'y'})),
-  {type:'line',label:'Total open interest',data:D.days.map((_,i)=>coins.reduce((s,c)=>s+D.mkOi[c][i],0)),borderColor:css('--tick'),borderWidth:2,pointRadius:3,pointBackgroundColor:css('--tick'),yAxisID:'y2',tension:.25}
+charts[charts.length] = new Chart(document.getElementById('cMk'),{data:{labels:axisLabels,datasets:[
+  ...coins.map(c=>({type:'bar',label:c.replace('mkts:',''),data:onAxis(D.mkVol[c]),backgroundColor:CC[c],stack:'v',yAxisID:'y'})),
+  {type:'line',label:'Total open interest',data:onAxis(D.days.map((_,i)=>coins.reduce((s,c)=>s+D.mkOi[c][i],0))),borderColor:css('--tick'),borderWidth:2,pointRadius:3,pointBackgroundColor:css('--tick'),yAxisID:'y2',tension:.25}
 ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:css('--surface'),titleColor:css('--foreground'),bodyColor:css('--tick'),borderColor:css('--accent'),borderWidth:1,cornerRadius:0,padding:10,titleFont:{family:css('--font-mono'),size:11},bodyFont:{family:css('--font-mono'),size:12},callbacks:{label:c=>c.dataset.label+': '+fmt(c.parsed.y)}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:fmt},title:{display:true,text:'24h volume'}},y2:{position:'right',grid:{drawOnChartArea:false},ticks:{callback:fmt},title:{display:true,text:'Open interest'}}}}});
 
 // Day selects
