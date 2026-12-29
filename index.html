@@ -103,14 +103,14 @@ h1{max-width:16ch;font-size:clamp(34px,5.5vw,64px);font-weight:700;line-height:1
 .feature h2{font-size:clamp(20px,2.4vw,27px);font-weight:700;letter-spacing:-.025em;line-height:1.2;margin:0 0 12px;max-width:26ch}
 .feature p.hook{margin:0;color:var(--muted-foreground);max-width:66ch}
 .fstats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:24px 0 0;border-top:1px solid var(--border)}
-.fstats div{padding:18px 14px 0 0;border-right:1px solid var(--border)}
-.fstats div+div{padding-left:14px}
-.fstats div:last-child{border-right:0}
+.fstats>div{padding:18px 14px 0 0;border-right:1px solid var(--border)}
+.fstats>div+div{padding-left:14px}
+.fstats>div:last-child{border-right:0}
 .fstats .n{font-size:clamp(22px,2.6vw,30px);font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
-.fstats div:first-child .n{color:var(--accent)}
-.fstats .l{font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--caption);margin-top:10px;line-height:1.5}
+.fstats>div:first-child .n{color:var(--accent)}
+.fstats .l{font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted-foreground);margin-top:10px;line-height:1.5}
 .feature .acts{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
-@media (max-width:860px){.feature{padding:22px 16px 20px}.fstats{grid-template-columns:1fr 1fr}.fstats div{padding:16px 12px 12px 0}.fstats div:nth-child(2n){border-right:0;padding-left:12px}.fstats div:nth-child(-n+2){border-bottom:1px solid var(--border)}}
+@media (max-width:860px){.feature{padding:22px 16px 20px}.fstats{grid-template-columns:1fr 1fr}.fstats>div{padding:16px 12px 12px 0}.fstats>div:nth-child(odd){padding-left:0}.fstats>div:nth-child(2n){border-right:0;padding-left:12px}.fstats>div:nth-child(-n+2){border-bottom:1px solid var(--border)}}
 
 /* experience */
 .exp{display:grid;gap:0}
@@ -181,7 +181,7 @@ footer p{margin:0;font-family:var(--font-mono);font-size:12px;text-transform:upp
     <div class="wrap hero-inner">
       <h1>Design, build, AI and growth for Web3: campaigns, partners and volume that shows up on-chain.</h1>
       <div class="rule"></div>
-      <p class="lede">Seven years growing crypto products in LATAM, from SatoshiTango to KuCoin and MEXC. Now doing BD at Markets by Kinetiq on Hyperliquid, and measuring what I move.</p>
+      <p class="lede">Seven years growing crypto products in LATAM, from SatoshiTango to KuCoin, MEXC and Markets by Kinetiq. I measure what I move.</p>
       <div class="cta">
         <a class="btn orange" href="campaigns.html">See the work</a>
         <a class="btn outline" href="#contact">Contact</a>
@@ -191,13 +191,13 @@ footer p{margin:0;font-family:var(--font-mono);font-size:12px;text-transform:upp
 
   <div class="wrap">
     <div class="feature">
-      <p class="tag">Featured case · Futures campaigns, LATAM &amp; Iberia</p>
-      <h2>I redesigned a futures campaign so it stopped paying three whales</h2>
-      <p class="hook">Prize money was landing on the same handful of accounts every week: in the first campaign, three traders produced almost half the volume. I rebuilt the mechanics around consistency instead of leaderboard size. Headline volume dropped to a third — and every dollar traded produced 41% more fee revenue.</p>
+      <p class="tag">Featured case · MEXC futures campaigns, LATAM &amp; Europe</p>
+      <h2>What changed when I widened the prizes</h2>
+      <p class="hook">In a futures campaign I ran at MEXC, three people took 75% of the prize money. The next one had more prizes, a pool that could grow with the group and stricter rules on what counted. The share of sign-ups who traded went from 63% to 87%.</p>
       <div class="fstats">
-        <div><div class="n">+41%</div><div class="l">Fee revenue per dollar traded</div></div>
-        <div><div class="n">6.3→8.2%</div><div class="l">Registered to futures trader</div></div>
-        <div><div class="n">4.4×</div><div class="l">Net deposits per unit of fee</div></div>
+        <div><div class="n">63→87%</div><div class="l">Registered users who traded</div></div>
+        <div><div class="n">≈2×</div><div class="l">As many active traders</div></div>
+        <div><div class="n">50→29%</div><div class="l">Volume made by the top three</div></div>
         <div><div class="n">28</div><div class="l">Countries, three languages</div></div>
       </div>
       <div class="acts">
@@ -221,7 +221,7 @@ footer p{margin:0;font-family:var(--font-mono);font-size:12px;text-transform:upp
     <p class="label">About</p>
     <p>I'm Brenda, from Buenos Aires. I work on growth and business development for Web3 products: campaigns, affiliate and referral programs, KOLs and partners, with the goal of volume you can point to on-chain.</p>
     <p>I started in audiovisual communication and packaging design, moved into crypto seven years ago, and spent the last years in growth and online operations at exchanges. Along the way I picked up the habit of building my own tools when the data I need doesn't exist yet.</p>
-    <p>Right now: BD at Markets by Kinetiq, and treating every campaign as something that has to show up in a dashboard. On the side I run DeSci LATAM, the Spanish-speaking community for decentralized science, and co-lead the DeSci Hub proposal with partners in Asia and India.</p>
+    <p>Most recently I did BD at Markets by Kinetiq on Hyperliquid. I treat every campaign as something that has to show up in a dashboard. On the side I run DeSci LATAM, the Spanish-speaking community for decentralized science, and co-lead the DeSci Hub proposal with partners in Asia and India.</p>
   </div>
 </section>
 
@@ -245,7 +245,7 @@ footer p{margin:0;font-family:var(--font-mono);font-size:12px;text-transform:upp
     <div class="exp">
 
       <article class="role">
-        <div><span class="when">2026 — now</span><h3>Growth &amp; Business Development</h3><span class="org">Markets by Kinetiq</span></div>
+        <div><span class="when">2026</span><h3>Growth &amp; Business Development</h3><span class="org">Markets by Kinetiq</span></div>
         <div>
           <p>Partner and KOL sourcing for LATAM at a HIP-3 perps deployer on Hyperliquid, plus the data pipeline that tracks deployer volume and market share daily.</p>
           <ul class="strip"><li>HIP-3 market tracking, live</li><li>LATAM partner pipeline</li></ul>
@@ -256,8 +256,8 @@ footer p{margin:0;font-family:var(--font-mono);font-size:12px;text-transform:upp
       <article class="role">
         <div><span class="when">until 2026</span><h3>Online Operations, Growth</h3><span class="org">MEXC</span></div>
         <div>
-          <p>Designed and ran futures trading campaigns across LATAM, Spain and Portugal in three languages. Rebuilt the prize mechanics around consistency instead of leaderboard size, which raised fee revenue per dollar traded and pulled mid-tier traders through the funnel.</p>
-          <ul class="strip"><li>3 flagship campaigns</li><li>3 languages</li><li>28 countries</li><li>41% more fee per dollar traded</li></ul>
+          <p>Designed and ran futures trading campaigns across LATAM, Spain and Portugal in three languages. After I redesigned the prizes, the share of sign-ups who traded went from 63% to 87%.</p>
+          <ul class="strip"><li>3 flagship campaigns</li><li>3 languages</li><li>28 countries</li><li>sign-ups who traded: 63% to 87%</li></ul>
           <a class="more slide-underline" href="campaigns.html">See the campaign breakdown</a>
         </div>
       </article>
@@ -292,18 +292,18 @@ footer p{margin:0;font-family:var(--font-mono);font-size:12px;text-transform:upp
 
     <article class="item">
       <div>
-        <h3>Campaign mechanics: what actually moved the curve</h3>
-        <span class="badge">Completed</span><span class="type">Dashboard</span>
+        <h3>Futures campaign prizes, before and after</h3>
+        <span class="badge">Completed</span><span class="type">Case study</span>
       </div>
       <div class="item-body">
-        <dl class="field"><dt>Problem</dt><dd>Futures prize campaigns were paying out to whoever topped the leaderboard. In one campaign the top 1% of traders — three people — produced almost half the volume, so the prize budget kept landing on the same accounts and bought headline volume that barely converted into revenue.</dd></dl>
+        <dl class="field"><dt>Problem</dt><dd>In a futures campaign I ran at MEXC, the top three traders made about half of the volume and took 75% of the prize money.</dd></dl>
         <dl class="field"><dt>What I did</dt><dd><ul>
-          <li>Analysed participant-level results and found the concentration: the top 5% generated nearly all the volume.</li>
-          <li>Redesigned the next campaign around a consistency tier — small equal prizes for trading a modest minimum three days a week — and a prize pool that unlocked in small steps as monthly volume grew.</li>
-          <li>Kept eligibility tied to fee-generating volume only, excluding zero-fee and stablecoin pairs.</li>
+          <li>Went from 6 main prizes to 10, with a pool that could grow in steps as the group traded.</li>
+          <li>Counted only trades that paid a fee. The previous one had allowed the zero-fee BTC pairs.</li>
+          <li>Kept a raffle of 20 equal prizes for people who trade at least three days in a row.</li>
         </ul></dd></dl>
-        <dl class="field"><dt>Result</dt><dd class="strong">On a third of the headline volume, the redesigned campaign produced 41% more fee revenue per dollar traded and moved registered-to-trader conversion from 6.3% to 8.2%.</dd></dl>
-        <dl class="field"><dt>Link</dt><dd><a class="slide-underline" href="campaigns.html">Open the breakdown</a></dd></dl>
+        <dl class="field"><dt>Result</dt><dd class="strong">The share of sign-ups who traded went from 63% to 87%, with about twice as many active traders. Total volume and fees were lower.</dd></dl>
+        <dl class="field"><dt>Link</dt><dd><a class="slide-underline" href="campaigns.html">Open the case</a></dd></dl>
       </div>
     </article>
 
@@ -326,17 +326,17 @@ footer p{margin:0;font-family:var(--font-mono);font-size:12px;text-transform:upp
 
     <article class="item">
       <div>
-        <h3>Business development at Markets by Kinetiq</h3>
-        <span class="badge">In progress</span><span class="type">Partnership</span>
+        <h3>A campaign design for Markets by Kinetiq</h3>
+        <span class="badge">Designed</span><span class="type">Campaign</span>
       </div>
       <div class="item-body">
-        <dl class="field"><dt>Problem</dt><dd>A new HIP-3 deployer and frontend on Hyperliquid needs partners, KOLs and traders in LATAM, and a way to know which of them actually move volume.</dd></dl>
+        <dl class="field"><dt>Problem</dt><dd>The team asked me for a campaign for traders in LATAM.</dd></dl>
         <dl class="field"><dt>What I did</dt><dd><ul>
-          <li>Own partner and KOL sourcing for LATAM, from first contact to onboarding.</li>
-          <li>Track deployer volume and share daily with the pipeline above, so every conversation starts with a number.</li>
+          <li>Wrote the prize table, the raffle and the full terms, in English and Spanish.</li>
+          <li>Set one prize per person, so the most anyone could win was 12% of the pool.</li>
         </ul></dd></dl>
-        <dl class="field"><dt>Result</dt><dd class="strong">Result pending — first monthly volume figures due October 2026.</dd></dl>
-        <dl class="field"><dt>Link</dt><dd><a class="slide-underline" href="https://markets.xyz" target="_blank" rel="noreferrer">markets.xyz</a></dd></dl>
+        <dl class="field"><dt>Result</dt><dd class="strong">Design only. I have no results to share.</dd></dl>
+        <dl class="field"><dt>Link</dt><dd><a class="slide-underline" href="campaigns.html#markets">Read the note</a></dd></dl>
       </div>
     </article>
 
